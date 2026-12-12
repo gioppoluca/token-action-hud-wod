@@ -15,8 +15,7 @@
   "version": "#{VERSION}#",
   "compatibility": {
     "minimum": "12",
-    "verified": "14",
-    "maximum": "14"
+    "verified": "14"
   },
   "esmodules": [
     "./scripts/init.js"
