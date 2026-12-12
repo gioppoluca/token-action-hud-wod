@@ -79,5 +79,11 @@
   "readme": "https://github.com/gioppoluca/token-action-hud-wod#README",
   "protected": false,
   "coreTranslation": false,
-  "library": false
+  "library": false,
+  "media": [
+    {
+      "type": "icon",
+      "url": "https://raw.githubusercontent.com/gioppoluca/token-action-hud-wod/master/img/banner.jpg"
+    }
+  ]
 }
