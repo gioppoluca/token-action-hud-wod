@@ -1,3 +1,7 @@
+import { PREDEFINED_ACTIONS } from './constants.js'
+import { rollWithTarget } from './opposition.js'
+import { Utils } from './utils.js'
+
 export let RollHandler = null
 
 Hooks.once('tokenActionHudCoreApiReady', async (coreModule) => {
@@ -75,15 +79,13 @@ Hooks.once('tokenActionHudCoreApiReady', async (coreModule) => {
             console.log(this)
             switch (actionTypeId) {
                 case 'item':
-                    this.#handleItemAction(event, actor, actionId)
-                    break
+                    return this.#handleItemAction(actor, token, actionId)
                 case 'utility':
                     this.#handleUtilityAction(token, actionId)
                     break
                 case 'attribute':
                     console.log("attribute action gioppo")
-                    this.#handleAttributesAction(actor, actionId)
-                    break
+                    return this.#handleAttributesAction(actor, actionId)
                 case 'disciplines':
                     console.log("disciplines action gioppo")
                     this.#handleDisciplinesAction(actor, actionId)
@@ -93,41 +95,20 @@ Hooks.once('tokenActionHudCoreApiReady', async (coreModule) => {
                     this.#handleSkillsAction(actor, actionId)
                     break
                 case 'predefined':
-                    console.log("predefined action gioppo")
-                    this.#handlePredefinedAction(actor, actionId)
-                    break
+                    return this.#handlePredefinedAction(actor, token, actionId)
             }
         }
 
         /**
          * Handle item action
          * @private
-         * @param {object} event    The event
-         * @param {object} actor    The actor
-         * @param {string} actionId The action id
+         * @param {object} actor
+         * @param {object} token
+         * @param {string} actionId
          */
-        #handleItemAction(event, actor, actionId) {
+        #handleItemAction(actor, token, actionId) {
             const item = actor.items.get(actionId)
-            console.log(item)
-            console.log(actionId)
             if (item.type === "weapon") {
-
-                let selectedTkn = canvas.tokens.objects.children.filter((token) => token.isTargeted)
-                console.log(selectedTkn)
-                for (let i = 0; i < selectedTkn.length; i++) {
-                    const target = selectedTkn[i]
-                    console.log(target)
-                    WOD5E.api.RollFromDataset({
-                        dataset: {
-                            attribute: "dexterity",
-                            skill: "athletics",
-                            selectDialog: true,
-                            target: target.actor
-                        },
-                        actor: target.actor
-                    })
-                }
-
                 // actor weapon attack
                 const dicepool = item.system.dicepool
                 console.log(dicepool)
@@ -156,11 +137,7 @@ Hooks.once('tokenActionHudCoreApiReady', async (coreModule) => {
                             break;
                     }
                 })
-                WOD5E.api.RollFromDataset({
-                    dataset: dataset,
-                    actor: actor
-                })
-                return
+                return rollWithTarget({ actor, token, dataset, actionId: 'weapon', name: item.name })
             }
             this.toChat(item)
         }
@@ -182,9 +159,16 @@ Hooks.once('tokenActionHudCoreApiReady', async (coreModule) => {
         }
 
         async #handleAttributesAction(actor, actionId) {
-            // Make sure we're only allowing vampires to roll this, since it includes hunger dice
+            if (actor.type === 'mortal') {
+                return WOD5E.api.Roll({
+                    actor,
+                    data: actor.system,
+                    title: WOD5E.Attributes[actionId].label,
+                    basicDice: actor.system.attributes[actionId].value,
+                    disableAdvancedDice: true
+                })
+            }
 
-            // Define any variables we need
             const actorHunger = actor.system.hunger.value
             const actorAttributes = actor.system.attributes
             const actorDisciplines = actor.system.disciplines
@@ -289,41 +273,41 @@ Hooks.once('tokenActionHudCoreApiReady', async (coreModule) => {
             })
         }
 
-        async #handlePredefinedAction(actor, actionId) {
-            console.log(actionId)
-            const [label, pathConcat] = actionId.split(';')
-            const paths = pathConcat.split('_')
-            const fullPaths = paths.map((path) => { return `${path}` })
-        //    const diceBasic = await WOD5E.api.getBasicDice({ valuePaths: fullPaths, flatMod: 0, actor: actor })
-        //    const diceAd = await WOD5E.api.getAdvancedDice({ actor: actor })
-        //    const basicDice = Math.max(diceBasic - diceAd, 0)
-            let dataset = {
-                selectDialog: true,
-                attribute: "",
-                skill: "",
-                discipline: ""
-            }
-            fullPaths.forEach(element => {
-                let [key, value] = element.split('.')
-                switch (key) {
-                    case "attributes":
-                        dataset["attribute"] = value
-                        break;
-                    case "disciplines":
-                        dataset["discipline"] = value
-                        break;
-                    case "skills":
-                        dataset["skill"] = value
-                        break;
+        async #handlePredefinedAction(actor, token, actionId) {
+            const action = PREDEFINED_ACTIONS[actionId]
+            if (!action || (action.vampireOnly && actor.type !== 'vampire')) return
 
-                    default:
-                        break;
-                }
-            });
-            //            WOD5E.api.Roll({ basicDice: basicDice, advancedDice: diceAd, actor: actor, title: `${label} Roll`, })
-            WOD5E.api.RollFromDataset({
-                dataset: dataset,
-                actor: actor
+            const { variants, best, flatMod } = action
+            let pool = action.pool
+            if (best) {
+                pool = Utils.bestPool(actor, variants)
+            } else if (variants) {
+                const choice = await this.#choosePool(actionId, variants)
+                if (!choice) return
+                pool = variants[choice]
+            }
+            if (!pool) return
+
+            const dataset = Utils.poolDataset(pool)
+            if (flatMod) dataset.flatMod = Math.max(flatMod, 1 - Utils.poolSize(actor, pool))
+            return rollWithTarget({ actor, token, dataset, actionId })
+        }
+
+        #choosePool(actionId, variants) {
+            const options = Object.entries(variants).map(([key, pool]) => {
+                const category = PREDEFINED_ACTIONS[key] ? 'actions' : 'variants'
+                const name = game.i18n.localize(`tokenActionHud.wod.${category}.${key}`)
+                const text = `${name} — ${Utils.poolLabel(pool)}`
+                return new Option(text, key).outerHTML
+            }).join('')
+            return foundry.applications.api.DialogV2.prompt({
+                window: { title: game.i18n.localize(`tokenActionHud.wod.actions.${actionId}`) },
+                content: `<select name="pool">${options}</select>`,
+                ok: {
+                    label: game.i18n.localize('tokenActionHud.wod.choosePool'),
+                    callback: (event, button) => button.form.elements.pool.value
+                },
+                rejectClose: false
             })
         }
 

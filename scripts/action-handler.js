@@ -1,5 +1,5 @@
 // System Module Imports
-import { ACTION_TYPE, ITEM_TYPE, PREDEFINED_ACTIONS } from './constants.js'
+import { ACTION_TYPE, GROUP_FALLBACK, ITEM_TYPE, PREDEFINED_ACTIONS } from './constants.js'
 import { Utils } from './utils.js'
 
 export let ActionHandler = null
@@ -31,9 +31,9 @@ Hooks.once('tokenActionHudCoreApiReady', async (coreModule) => {
       }
 
       if (this.actorType === 'vampire') {
-        this.#buildCharacterActions()
+        this.#buildCharacterActions(groupIds)
       } else if (this.actorType === 'mortal') {
-        this.#buildMortalActions()
+        this.#buildMortalActions(groupIds)
       } else if (!this.actor) {
         this.#buildMultipleTokenActions()
       }
@@ -43,12 +43,12 @@ Hooks.once('tokenActionHudCoreApiReady', async (coreModule) => {
      * Build character actions
      * @private
      */
-    #buildCharacterActions() {
+    #buildCharacterActions(groupIds) {
       this.#buildInventory()
       this.#buildAttributes()
       this.#buildDisciplines()
       this.#buildSkills()
-      this.#buildPredefined()
+      this.#buildPredefined(groupIds)
     }
 
     /**
@@ -56,8 +56,11 @@ Hooks.once('tokenActionHudCoreApiReady', async (coreModule) => {
      * @private
      * @returns {object}
      */
-    #buildMortalActions() {
+    #buildMortalActions(groupIds) {
       this.#buildInventory()
+      this.#buildAttributes()
+      this.#buildSkills()
+      this.#buildPredefined(groupIds)
     }
 
 
@@ -121,9 +124,39 @@ console.log(typeMap)
       }
     }
 
-    async #buildPredefined() {
-      const groupData = { id: 'predefined', type: 'system' }
-      this.addActions(PREDEFINED_ACTIONS, groupData)
+    #buildPredefined(groupIds) {
+      const byGroup = new Map()
+      const useFallbackGroups = !groupIds.some(id => GROUP_FALLBACK[id])
+      for (const [id, { group, pool, variants, page, note, vampireOnly }] of Object.entries(PREDEFINED_ACTIONS)) {
+        if (vampireOnly && this.actorType !== 'vampire') continue
+        const name = game.i18n.localize(`tokenActionHud.wod.actions.${id}`)
+        const pools = variants ? Object.values(variants) : [pool]
+        const tooltip = [
+          `<strong>${name}</strong>`,
+          ...pools.map(Utils.poolLabel),
+          note && game.i18n.localize(`tokenActionHud.wod.notes.${note}`),
+          game.i18n.format('tokenActionHud.wod.reference', { page })
+        ].filter(Boolean).join('<br>')
+        const action = {
+          id: `predefined.${id}`,
+          name,
+          listName: name,
+          encodedValue: ['predefined', id].join(this.delimiter),
+          tooltip
+        }
+
+        // Respect existing layout choices without rewriting saved user data.
+        let groupId = group
+        if (!groupIds.includes(group)) {
+          if (groupIds.includes('predefined')) groupId = 'predefined'
+          else if (useFallbackGroups && GROUP_FALLBACK[group]) groupId = GROUP_FALLBACK[group]
+        }
+        if (!byGroup.has(groupId)) byGroup.set(groupId, [])
+        byGroup.get(groupId).push(action)
+      }
+      for (const [id, actions] of byGroup) {
+        this.addActions(actions, { id, type: 'system' })
+      }
     }
 
     async #buildAttributes() {
