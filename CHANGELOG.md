@@ -4,6 +4,15 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.14.1] - 2026-12-12
+### :sparkles: New Features
+- [`21e7324`](https://github.com/gioppoluca/token-action-hud-wod/commit/21e73249d35c9d09e09afbace51f37ccab348443) - new actions and opposition rolls *(commit by [@gioppoluca](https://github.com/gioppoluca))*
+
+### :bug: Bug Fixes
+- [`8b8b10c`](https://github.com/gioppoluca/token-action-hud-wod/commit/8b8b10cfb8e9b80a54df5b1420e5798226414941) - wrong type for media *(commit by [@gioppoluca](https://github.com/gioppoluca))*
+- [`f30c1c6`](https://github.com/gioppoluca/token-action-hud-wod/commit/f30c1c6d5ef3b47baa03ed4f8f303647bce4d93d) - removed the maximum *(commit by [@gioppoluca](https://github.com/gioppoluca))*
+
+
 ## [0.14.0] - 2026-04-04
 ### :sparkles: New Features
 - [`bfae045`](https://github.com/gioppoluca/token-action-hud-wod/commit/bfae0451fa205af5c5b76c5a7b13d5b5000cc616) - added actions and capability ot having actions also for humans *(commit by [@gioppoluca](https://github.com/gioppoluca))*
@@ -37,3 +46,4 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 [0.2.4]: https://github.com/gioppoluca/token-action-hud-wod/compare/0.2.3...0.2.4
 [0.3.0]: https://github.com/gioppoluca/token-action-hud-wod/compare/0.2.4...0.3.0
 [0.14.0]: https://github.com/gioppoluca/token-action-hud-wod/compare/0.3.0...0.14.0
+[0.14.1]: https://github.com/gioppoluca/token-action-hud-wod/compare/0.14.0...0.14.1
