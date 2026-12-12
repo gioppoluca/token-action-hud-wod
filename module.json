@@ -82,7 +82,7 @@
   "library": false,
   "media": [
     {
-      "type": "icon",
+      "type": "setup",
       "url": "https://raw.githubusercontent.com/gioppoluca/token-action-hud-wod/master/img/banner.jpg"
     }
   ]
